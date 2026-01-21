@@ -96,6 +96,16 @@ const statusTransitions: Record<OrderStatus, OrderStatus[]> = {
   cancelled: [],
 };
 
+const STATUS_API_MAP: Record<OrderStatus, string> = {
+  pending: "Pending",
+  confirmed: "Confirmed",
+  processing: "Processing",
+  shipped: "Shipped",
+  delivered: "Delivered",
+  cancelled: "Cancelled",
+};
+
+
 /* ================= NORMALIZER ================= */
 const normalizeStatus = (s: string): OrderStatus => {
   const v = s?.toLowerCase();
@@ -127,6 +137,8 @@ export default function Orders() {
   const [updatingStatus, setUpdatingStatus] = useState<OrderStatus | null>(
     null
   );
+  const [exporting, setExporting] = useState(false);
+
 
   /* ================= FETCH ORDERS ================= */
   const fetchOrders = async (page = 1, search = "") => {
@@ -230,6 +242,70 @@ export default function Orders() {
     </tr>
   );
 
+  /* ================= Export orders ================= */
+const exportOrders = async () => {
+  setExporting(true);
+  try {
+    // send undefined if "all", else lowercase status
+    const statusToSend = statusFilter === "all" ? undefined : STATUS_API_MAP[statusFilter as OrderStatus];
+
+    const res = await OrdersService.exportOrders(statusToSend);
+
+    const blob = new Blob([res.data], {
+      type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    });
+
+    const url = window.URL.createObjectURL(blob);
+    const link = document.createElement("a");
+
+    const fileName =
+      statusFilter === "all"
+        ? "orders_all.xlsx"
+        : `orders_${statusFilter}.xlsx`;
+
+    link.href = url;
+    link.setAttribute("download", fileName);
+    document.body.appendChild(link);
+    link.click();
+
+    link.remove();
+    window.URL.revokeObjectURL(url);
+
+    toast({ title: "Orders exported successfully" });
+  } catch (error) {
+    toast({
+      title: "Failed to export orders",
+      variant: "destructive",
+    });
+  } finally {
+    setExporting(false);
+  }
+};
+
+
+/* ================= PAGINATION CONFIG ================= */
+const PAGE_SIZE = 10;
+
+// Reset page to 1 when filter/search changes
+useEffect(() => {
+  setCurrentPage(1);
+}, [searchTerm, statusFilter]);
+
+// total filtered records
+const totalRecords = filteredOrders.length;
+
+// compute last page dynamically
+const computedLastPage = Math.max(1, Math.ceil(totalRecords / PAGE_SIZE));
+
+// slice filtered orders for current page
+const paginatedOrders = filteredOrders.slice(
+  (currentPage - 1) * PAGE_SIZE,
+  currentPage * PAGE_SIZE
+);
+
+
+
+
   /* ================= RENDER ================= */
   return (
     <VendorLayout title="Orders">
@@ -245,23 +321,42 @@ export default function Orders() {
               className="pl-10 w-64"
             />
           </div>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-44">
-            <Filter className="mr-2 h-4 w-4" />
-            <SelectValue placeholder="Filter status" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="all">All</SelectItem>
-            {Object.keys(statusConfig).map((s) => (
-              <SelectItem key={s} value={s.toLowerCase()}>
-                {statusConfig[s as OrderStatus].label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          {/* ================= FILTER SELECT ================= */}
+          <Select
+            value={statusFilter}
+            onValueChange={(val) => setStatusFilter(val.toLowerCase())} // always lowercase
+          >
+            <SelectTrigger className="w-44">
+              <Filter className="mr-2 h-4 w-4" />
+              <SelectValue placeholder="Filter status" />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all">All</SelectItem>
+              {Object.keys(statusConfig).map((s) => (
+                <SelectItem key={s} value={s.toLowerCase()}>
+                  {statusConfig[s as OrderStatus].label} {/* label stays capitalized */}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
         </div>
         <div className="text-sm text-muted-foreground">
-          {filteredOrders.length} orders
+          <Button
+            variant="outline"
+            onClick={exportOrders}
+            disabled={exporting}
+            className="hover:bg-blue-500 hover:text-white border-blue-500"
+          >
+            {exporting ? (
+              <span className="flex items-center gap-2">
+                <span className="h-4 w-4 border-2 border-t-transparent border-current rounded-full animate-spin" />
+                Exporting...
+              </span>
+            ) : (
+              "Export Orders"
+            )}
+          </Button>
+
         </div>
       </div>
 

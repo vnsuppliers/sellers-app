@@ -21,5 +21,21 @@ export const OrdersService = {
   },
 
 
+    exportOrders: async (status?: string) => {
+    const params: any = {};
+
+    // ONLY send status if user selected one
+    if (status && status !== "all") {
+      params.order_status =
+        status.charAt(0).toUpperCase() + status.slice(1);
+    }
+
+    return axiosInstance.get("/me/orders/export", {
+      params,
+      responseType: "blob",
+    });
+    
+  },
+
   
 };
