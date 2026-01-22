@@ -78,7 +78,8 @@ export default function Profile() {
           <ProfileTab
             profileData={profileData}
             setProfileData={setProfileData}
-            fetchProfile={fetchProfile} // optional
+            fetchProfile={fetchProfile}
+            loading={loading}
           />
         </TabsContent>
 

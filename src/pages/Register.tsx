@@ -1,11 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "@/contexts/AuthContext";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { User, Mail, Lock, ArrowRight } from "lucide-react";
+import { Store, User, Mail, Lock, ArrowRight } from "lucide-react";
 import { useToast } from "@/hooks/use-toast";
+import { WebsiteService } from "@/services/WebsiteAppearanceService";
 
 export default function Register() {
   const [formData, setFormData] = useState({
@@ -16,9 +17,32 @@ export default function Register() {
   });
 
   const [isLoading, setIsLoading] = useState(false);
+
   const { register } = useAuth();
   const navigate = useNavigate();
   const { toast } = useToast();
+
+    const [websiteInfo, setWebsiteInfo] = useState<{
+      website_name?: string;
+      logo_url?: string;
+      favicon_url?: string;
+    }>({});
+  
+  useEffect(() => {
+    const fetchWebsiteInfo = async () => {
+      try {
+        const res = await WebsiteService.getWebsiteInfo();
+        if (res.success) {
+          setWebsiteInfo(res);
+        }
+      } catch (error) {
+        console.error("Failed to load website info", error);
+      }
+    };
+
+    fetchWebsiteInfo();
+  }, []);
+
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -29,7 +53,7 @@ export default function Register() {
       await register(formData);
       toast({
         title: "Account created!",
-        description: "Welcome to Vendor Hub.",
+        description: "Welcome to Seller Hub.",
       });
       navigate("/dashboard");
     } catch (error: any) {
@@ -52,10 +76,20 @@ export default function Register() {
       {/* Left side - Branding */}
       <div className="hidden w-1/2 bg-sidebar lg:flex lg:flex-col lg:justify-between lg:p-12">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary">
-            <User className="h-6 w-6 text-primary-foreground" />
+          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white">
+            {websiteInfo.logo_url ? (
+              <img
+                src={websiteInfo.logo_url}
+                alt={websiteInfo.website_name}
+                className="h-8 w-8 object-contain"
+              />
+            ) : (
+              <Store className="h-6 w-6 text-primary" />
+            )}
           </div>
-          <span className="text-xl font-bold text-sidebar-foreground">Vendor Hub</span>
+           <span className="text-xl font-bold text-sidebar-foreground">
+            {websiteInfo.website_name || "Loading..."}
+          </span>
         </div>
 
         <div className="space-y-6">
@@ -68,8 +102,10 @@ export default function Register() {
         </div>
 
         <p className="text-sm text-sidebar-foreground/50">
-          © 2024 Vendor Hub. All rights reserved.
+          © {new Date().getFullYear()} {websiteInfo.website_name || "Website"}.
+          All rights reserved.
         </p>
+
       </div>
 
       {/* Right side - Form */}
@@ -88,7 +124,7 @@ export default function Register() {
                 <Input
                   id="first_name"
                   type="text"
-                  placeholder="John"
+                  placeholder="First name"
                   value={formData.first_name}
                   onChange={(e) => updateField("first_name", e.target.value)}
                   className="pl-10"
@@ -104,7 +140,7 @@ export default function Register() {
                 <Input
                   id="last_name"
                   type="text"
-                  placeholder="Doe"
+                  placeholder="Last name"
                   value={formData.last_name}
                   onChange={(e) => updateField("last_name", e.target.value)}
                   className="pl-10"
@@ -120,7 +156,7 @@ export default function Register() {
                 <Input
                   id="email"
                   type="email"
-                  placeholder="vendor@example.com"
+                  placeholder="seller@example.com"
                   value={formData.email}
                   onChange={(e) => updateField("email", e.target.value)}
                   className="pl-10"
